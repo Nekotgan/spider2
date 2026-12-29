@@ -1,0 +1,640 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <title>CYBER ARTIFACT // DISMEMBERMENT</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    body, html {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: #050607;
+      font-family: 'Courier New', Courier, monospace;
+      color: #38ef7d;
+    }
+    #canvas {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+    .hud {
+      position: absolute;
+      top: 14px;
+      left: 16px;
+      font-size: 11px;
+      line-height: 1.5;
+      pointer-events: none;
+      z-index: 10;
+      text-shadow: 0 0 6px rgba(56, 239, 125, 0.4);
+      transition: opacity 0.5s;
+    }
+    .warn { color: #ff3366; text-shadow: 0 0 8px rgba(255, 51, 102, 0.6); }
+
+    /* Оверлей кинематографичного финала */
+    #cinematicOverlay {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      background: rgba(4, 5, 6, 0.94);
+      z-index: 100;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 1.2s ease-in-out;
+    }
+    #cinematicOverlay.active {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    #spiderFace {
+      font-size: 14px;
+      line-height: 1.15;
+      color: #ff1a53;
+      text-shadow: 0 0 15px rgba(255, 26, 83, 0.8), 0 0 35px rgba(255, 26, 83, 0.4);
+      white-space: pre;
+      font-family: monospace;
+      transform: scale(0.7);
+      animation: faceZoom 4.5s forwards cubic-bezier(0.1, 0.8, 0.2, 1);
+    }
+
+    @keyframes faceZoom {
+      0% { transform: scale(0.65) translateY(20px); filter: blur(3px); }
+      40% { transform: scale(1.05) translateY(0); filter: blur(0); }
+      100% { transform: scale(1.0) translateY(0); filter: blur(0); }
+    }
+
+    #phrase {
+      margin-top: 30px;
+      font-size: 42px;
+      font-weight: 900;
+      letter-spacing: 12px;
+      color: #ffffff;
+      text-shadow: 0 0 20px #ff1a53, 0 0 45px #ff1a53, 0 0 80px rgba(255, 26, 83, 0.9);
+      opacity: 0;
+      transform: translateY(20px);
+      transition: all 1.2s ease-out 1.2s;
+    }
+    #cinematicOverlay.active #phrase {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    #restartBtn {
+      margin-top: 35px;
+      background: transparent;
+      border: 1px solid #ff1a53;
+      color: #ff1a53;
+      padding: 10px 24px;
+      font-family: inherit;
+      font-size: 13px;
+      letter-spacing: 2px;
+      cursor: pointer;
+      opacity: 0;
+      transition: all 0.3s, opacity 1s ease-out 2.8s;
+      border-radius: 3px;
+    }
+    #restartBtn:hover {
+      background: #ff1a53;
+      color: #fff;
+      box-shadow: 0 0 20px #ff1a53;
+    }
+    #cinematicOverlay.active #restartBtn {
+      opacity: 1;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="hud" id="hud">
+    <div>SYSTEM: PROCEDURAL_HOST_ONLINE</div>
+    <div>TRACKING: CURSOR_INPUT</div>
+    <div id="statusText" class="warn">STATUS: PATROLLING WEB</div>
+  </div>
+
+  <div id="cinematicOverlay">
+    <div id="spiderFace"></div>
+    <div id="phrase">YOU'RE WEAK</div>
+    <button id="restartBtn" onclick="resetAnimation()">[ REINITIALIZE SEQUENCE ]</button>
+  </div>
+
+  <canvas id="canvas"></canvas>
+
+  <script>
+    const canvas = document.getElementById('canvas');
+    const ctx = canvas.getContext('2d');
+
+    let W = canvas.width = window.innerWidth;
+    let H = canvas.height = window.innerHeight;
+
+    window.addEventListener('resize', () => {
+      W = canvas.width = window.innerWidth;
+      H = canvas.height = window.innerHeight;
+      buildWeb();
+    });
+
+    // Web Audio синтезатор
+    let audioCtx = null;
+    function initAudio() {
+      if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    }
+    function playSfx(type) {
+      if (!audioCtx) return;
+      const now = audioCtx.currentTime;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+
+      if (type === 'hiss') {
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(450, now);
+        osc.frequency.exponentialRampToValueAtTime(80, now + 1.2);
+        gain.gain.setValueAtTime(0.35, now);
+        gain.gain.linearRampToValueAtTime(0, now + 1.2);
+        osc.start(now); osc.stop(now + 1.2);
+      } else if (type === 'rip') {
+        osc.type = 'square';
+        osc.frequency.setValueAtTime(220, now);
+        osc.frequency.exponentialRampToValueAtTime(30, now + 0.28);
+        gain.gain.setValueAtTime(0.5, now);
+        gain.gain.linearRampToValueAtTime(0, now + 0.28);
+        osc.start(now); osc.stop(now + 0.28);
+      } else if (type === 'boom') {
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(110, now);
+        osc.frequency.exponentialRampToValueAtTime(15, now + 2.0);
+        gain.gain.setValueAtTime(0.6, now);
+        gain.gain.linearRampToValueAtTime(0, now + 2.0);
+        osc.start(now); osc.stop(now + 2.0);
+      }
+    }
+
+    const dist = (p1, p2) => Math.hypot(p2.x - p1.x, p2.y - p1.y);
+
+    const target = { x: W / 2, y: H / 2 };
+    const updateTarget = (e) => {
+      initAudio();
+      const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+      const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+      target.x = clientX;
+      target.y = clientY;
+    };
+    window.addEventListener('mousemove', updateTarget);
+    window.addEventListener('touchmove', (e) => { e.preventDefault(); updateTarget(e); }, { passive: false });
+    window.addEventListener('touchstart', updateTarget);
+
+    // Паутина
+    let webRadii = [], webSpokes = [];
+    function buildWeb() {
+      webRadii = []; webSpokes = [];
+      const cx = W / 2, cy = H / 2;
+      const spokes = 18;
+      const maxR = Math.max(W, H) * 0.75;
+      for (let i = 0; i < spokes; i++) {
+        const a = (i / spokes) * Math.PI * 2;
+        webSpokes.push({ x: cx + Math.cos(a) * maxR, y: cy + Math.sin(a) * maxR });
+      }
+      for (let r = 50; r < maxR; r += 55) webRadii.push(r);
+    }
+    buildWeb();
+
+    // Частицы
+    class Particle {
+      constructor(x, y, color, char) {
+        this.x = x; this.y = y;
+        const a = Math.random() * Math.PI * 2;
+        const spd = 40 + Math.random() * 240;
+        this.vx = Math.cos(a) * spd;
+        this.vy = Math.sin(a) * spd;
+        this.life = 1.0;
+        this.decay = 1.0 + Math.random() * 1.6;
+        this.color = color;
+        this.char = char || ['*', '#', '%', 'x', '.'][Math.floor(Math.random() * 5)];
+      }
+      update(dt) {
+        this.x += this.vx * dt; this.y += this.vy * dt;
+        this.life -= this.decay * dt;
+      }
+      render() {
+        ctx.fillStyle = this.color;
+        ctx.globalAlpha = Math.max(0, this.life);
+        ctx.fillText(this.char, this.x, this.y);
+        ctx.globalAlpha = 1.0;
+      }
+    }
+    let particles = [];
+
+    // Разорванная часть змеи
+    class SeveredChunk {
+      constructor(x, y, text) {
+        this.x = x; this.y = y;
+        this.text = text;
+        this.vx = (Math.random() - 0.5) * 110;
+        this.vy = (Math.random() - 0.5) * 110;
+        this.rot = Math.random() * Math.PI * 2;
+      }
+      update(dt) {
+        this.x += this.vx * dt; this.y += this.vy * dt;
+        this.vx *= 0.92; this.vy *= 0.92;
+      }
+      render() {
+        ctx.fillStyle = '#ff1a53';
+        ctx.font = '13px monospace';
+        ctx.fillText(this.text, this.x, this.y);
+      }
+    }
+    let severedChunks = [];
+
+    // Суставная лапа паука с IK
+    class Leg {
+      constructor(spider, side, index) {
+        this.spider = spider;
+        this.side = side;
+        this.index = index;
+        this.len1 = 45;
+        this.len2 = 55;
+        this.tip = { x: spider.x, y: spider.y };
+        this.oldTip = { x: spider.x, y: spider.y };
+        this.nextTip = { x: spider.x, y: spider.y };
+        this.stepProgress = 1;
+        this.isMoving = false;
+      }
+
+      getIdealTip() {
+        const sc = this.spider.scale;
+        const angleOffset = (this.index - 1.5) * 0.38 + (this.side * 0.95);
+        const totalAngle = this.spider.angle + angleOffset;
+        const reach = (85 + (this.index === 0 || this.index === 3 ? 18 : 0)) * sc;
+        return {
+          x: this.spider.x + Math.cos(totalAngle) * reach,
+          y: this.spider.y + Math.sin(totalAngle) * reach
+        };
+      }
+
+      update(dt) {
+        const ideal = this.getIdealTip();
+        const sc = this.spider.scale;
+
+        if (!this.isMoving && dist(this.tip, ideal) > 42 * sc) {
+          const group = (this.index + (this.side > 0 ? 1 : 0)) % 2;
+          const canStep = this.spider.legs.every(l => l === this || !l.isMoving || ((l.index + (l.side > 0 ? 1 : 0)) % 2 !== group));
+
+          if (canStep) {
+            this.isMoving = true;
+            this.stepProgress = 0;
+            this.oldTip = { ...this.tip };
+            this.nextTip = {
+              x: ideal.x + Math.cos(this.spider.angle) * 25 * sc,
+              y: ideal.y + Math.sin(this.spider.angle) * 25 * sc
+            };
+          }
+        }
+
+        if (this.isMoving) {
+          this.stepProgress += dt * 7.5;
+          if (this.stepProgress >= 1) {
+            this.stepProgress = 1;
+            this.isMoving = false;
+            this.tip = { ...this.nextTip };
+          } else {
+            const t = this.stepProgress;
+            this.tip.x = this.oldTip.x + (this.nextTip.x - this.oldTip.x) * t;
+            this.tip.y = this.oldTip.y + (this.nextTip.y - this.oldTip.y) * t;
+          }
+        }
+      }
+
+      solveIK(base) {
+        const sc = this.spider.scale;
+        const len1 = this.len1 * sc;
+        const len2 = this.len2 * sc;
+        const d = Math.min(dist(base, this.tip), len1 + len2 - 0.001);
+        const a = Math.atan2(this.tip.y - base.y, this.tip.x - base.x);
+        const cosAlpha = (len1 * len1 + d * d - len2 * len2) / (2 * len1 * d);
+        const alpha = Math.acos(Math.max(-1, Math.min(1, cosAlpha)));
+        const jointAngle = a + (this.side * -alpha);
+
+        return {
+          base,
+          joint: {
+            x: base.x + Math.cos(jointAngle) * len1,
+            y: base.y + Math.sin(jointAngle) * len1
+          },
+          tip: this.tip
+        };
+      }
+    }
+
+    // Паук
+    class Spider {
+      constructor(x, y) {
+        this.x = x; this.y = y;
+        this.angle = 0;
+        this.scale = 1.15;
+        this.legs = [];
+        for (let side of [-1, 1]) {
+          for (let i = 0; i < 4; i++) {
+            this.legs.push(new Leg(this, side, i));
+          }
+        }
+      }
+
+      update(dt, dest) {
+        const d = dist(this, dest);
+        if (d > 10) {
+          const targetAngle = Math.atan2(dest.y - this.y, dest.x - this.x);
+          let diff = targetAngle - this.angle;
+          diff = Math.atan2(Math.sin(diff), Math.cos(diff));
+          this.angle += diff * Math.min(1, dt * 8);
+
+          const spd = Math.min(220, d * 2.8);
+          this.x += Math.cos(this.angle) * spd * dt;
+          this.y += Math.sin(this.angle) * spd * dt;
+        }
+        this.legs.forEach(leg => leg.update(dt));
+      }
+
+      render() {
+        ctx.font = '11px monospace';
+        const sc = this.scale;
+
+        this.legs.forEach(leg => {
+          const mountAngle = this.angle + (leg.side * 1.25) + (leg.index - 1.5) * 0.28;
+          const base = {
+            x: this.x + Math.cos(mountAngle) * 16 * sc,
+            y: this.y + Math.sin(mountAngle) * 16 * sc
+          };
+          const bones = leg.solveIK(base);
+          drawASCIILine(bones.base, bones.joint, '#38ef7d', '#/\\|');
+          drawASCIILine(bones.joint, bones.tip, '#1c9e4c', '=--.');
+          drawChar(bones.tip.x, bones.tip.y, 'x', '#ffaa00');
+        });
+
+        drawASCIICircle(this.x, this.y, 20 * sc, '@%#*+=', '#38ef7d');
+        const rearX = this.x - Math.cos(this.angle) * 18 * sc;
+        const rearY = this.y - Math.sin(this.angle) * 18 * sc;
+        drawASCIICircle(rearX, rearY, 15 * sc, '%%##**', '#1c9e4c');
+
+        const headX = this.x + Math.cos(this.angle) * 14 * sc;
+        const headY = this.y + Math.sin(this.angle) * 14 * sc;
+        const eyeOffset = 6 * sc;
+        const e1 = { x: headX + Math.cos(this.angle + Math.PI / 2) * eyeOffset, y: headY + Math.sin(this.angle + Math.PI / 2) * eyeOffset };
+        const e2 = { x: headX + Math.cos(this.angle - Math.PI / 2) * eyeOffset, y: headY + Math.sin(this.angle - Math.PI / 2) * eyeOffset };
+        drawChar(e1.x, e1.y, 'o', '#ff1a53', true);
+        drawChar(e2.x, e2.y, 'o', '#ff1a53', true);
+      }
+    }
+
+    // Процедурная змея (Verlet / Chain Physics)
+    class CyberSnake {
+      constructor(x, y) {
+        this.segments = [];
+        this.segCount = 28;
+        this.segDist = 14;
+        for (let i = 0; i < this.segCount; i++) {
+          this.segments.push({ x: x - i * this.segDist, y: y });
+        }
+        this.angle = 0;
+        this.speed = 135;
+        this.health = 100;
+        this.tornIndex = -1;
+        this.alive = true;
+      }
+
+      update(dt, spider) {
+        if (!this.alive) return;
+
+        const head = this.segments[0];
+        // Движение змеи по синусоиде в сторону паука
+        const aToSpider = Math.atan2(spider.y - head.y, spider.x - head.x);
+        this.angle += Math.sin(performance.now() * 0.005) * 0.12;
+
+        let diff = aToSpider - this.angle;
+        diff = Math.atan2(Math.sin(diff), Math.cos(diff));
+        this.angle += diff * Math.min(1, dt * 3.5);
+
+        head.x += Math.cos(this.angle) * this.speed * dt;
+        head.y += Math.sin(this.angle) * this.speed * dt;
+
+        // Связанные сегменты
+        for (let i = 1; i < this.segments.length; i++) {
+          const prev = this.segments[i - 1];
+          const curr = this.segments[i];
+          const angle = Math.atan2(curr.y - prev.y, curr.x - prev.x);
+          curr.x = prev.x + Math.cos(angle) * this.segDist;
+          curr.y = prev.y + Math.sin(angle) * this.segDist;
+        }
+      }
+
+      render() {
+        if (!this.alive) return;
+        ctx.font = '12px monospace';
+
+        for (let i = this.segments.length - 1; i >= 0; i--) {
+          const seg = this.segments[i];
+          if (i === 0) {
+            // Голова змеи
+            drawChar(seg.x, seg.y, '<§>', '#ff1a53', true);
+          } else {
+            const char = i % 2 === 0 ? '§' : '~';
+            drawChar(seg.x, seg.y, char, '#ff4477');
+          }
+        }
+      }
+    }
+
+    // ASCII арт жуткой морды паука
+    const spiderAsciiFace = `
+          \  /          \  /
+           \/   /\  /\   \/
+       _--~-  /  \/  \  -~--_
+     /  /   \ \      / /   \  \
+    |  |     \ \    / /     |  |
+   /   |  (O) \ \  / / (O)  |   \
+  |    |       \ \/ /       |    |
+  |     \  (o)  |  |  (o)  /     |
+   \     \     /    \     /     /
+    \_    ~---'      '---~    _/
+      ~--__   \______/   __--~
+           ~--__ vv __--~
+                \  /
+                 \/
+    `;
+
+    // Утилиты ASCII
+    function drawChar(x, y, char, color, glow = false) {
+      ctx.fillStyle = color;
+      if (glow) {
+        ctx.shadowColor = color; ctx.shadowBlur = 10;
+      } else {
+        ctx.shadowBlur = 0;
+      }
+      ctx.fillText(char, x - 4, y + 4);
+      ctx.shadowBlur = 0;
+    }
+
+    function drawASCIILine(p1, p2, color, charset) {
+      const d = dist(p1, p2);
+      const step = 8;
+      const count = Math.floor(d / step);
+      for (let i = 0; i <= count; i++) {
+        const t = i / count;
+        const x = p1.x + (p2.x - p1.x) * t;
+        const y = p1.y + (p2.y - p1.y) * t;
+        drawChar(x, y, charset[i % charset.length], color);
+      }
+    }
+
+    function drawASCIICircle(cx, cy, radius, charset, color) {
+      const step = 8;
+      for (let y = -radius; y <= radius; y += step) {
+        for (let x = -radius; x <= radius; x += step) {
+          const d = Math.hypot(x, y);
+          if (d <= radius) {
+            const charIdx = Math.floor((d / radius) * charset.length);
+            drawChar(cx + x, cy + y, charset[Math.min(charIdx, charset.length - 1)], color);
+          }
+        }
+      }
+    }
+
+    // Режимы сцены: 0 = патруль, 1 = появление змеи, 2 = схватка и разрыв на части, 3 = скример/лицо
+    let state = 0;
+    let timer = 0;
+    let attackProgress = 0;
+
+    let spider = new Spider(W / 2, H / 2);
+    let snake = null;
+
+    function resetAnimation() {
+      state = 0;
+      timer = 0;
+      attackProgress = 0;
+      particles = [];
+      severedChunks = [];
+      spider = new Spider(W / 2, H / 2);
+      snake = null;
+      document.getElementById('cinematicOverlay').classList.remove('active');
+      document.getElementById('statusText').innerText = 'STATUS: PATROLLING WEB';
+      document.getElementById('statusText').className = 'stat';
+    }
+
+    document.getElementById('spiderFace').innerText = spiderAsciiFace;
+
+    let lastTime = performance.now();
+
+    function loop(now) {
+      const dt = Math.min((now - lastTime) / 1000, 0.1);
+      lastTime = now;
+      timer += dt;
+
+      // Стейт-машина режиссера
+      if (state === 0 && timer > 4.5) {
+        // Спавн змеи из угла
+        state = 1;
+        snake = new CyberSnake(W + 100, H * 0.3);
+        document.getElementById('statusText').innerText = 'WARNING: INTRUDER (CYBER-SERPENT) DETECTED';
+        document.getElementById('statusText').className = 'warn';
+        playSfx('hiss');
+      }
+
+      if (state === 1) {
+        // Паук замечает змею и идет в атаку
+        const head = snake.segments[0];
+        spider.update(dt, head);
+        snake.update(dt, spider);
+
+        if (dist(spider, head) < 65) {
+          // Начало жестокой расправы
+          state = 2;
+          attackProgress = 0;
+          document.getElementById('statusText').innerText = 'CRITICAL: HOST INITIATING DISMEMBERMENT';
+        }
+      } else if (state === 2) {
+        // Паук вцепился в змею и рвет её по частям
+        attackProgress += dt;
+
+        // Паук кружится вокруг и рвет звенья
+        spider.update(dt, snake.segments[0]);
+
+        if (snake.segments.length > 3 && Math.random() < 0.28) {
+          playSfx('rip');
+          const removed = snake.segments.splice(Math.floor(snake.segments.length * 0.4), 3);
+          if (removed.length > 0) {
+            severedChunks.push(new SeveredChunk(removed[0].x, removed[0].y, '§==~==§'));
+            for (let i = 0; i < 20; i++) {
+              particles.push(new Particle(removed[0].x, removed[0].y, '#ff1a53', '%'));
+            }
+          }
+        }
+
+        // Завершение расчленения
+        if (attackProgress > 3.0) {
+          state = 3;
+          snake.alive = false;
+          playSfx('boom');
+
+          // Взрыв останков змеи
+          for (let i = 0; i < 60; i++) {
+            particles.push(new Particle(spider.x, spider.y, '#ff1a53', '#'));
+          }
+
+          // Показ кинематографичного оверлея
+          setTimeout(() => {
+            document.getElementById('cinematicOverlay').classList.add('active');
+          }, 350);
+        }
+      } else if (state === 0) {
+        // Обычное следование за курсором
+        spider.update(dt, target);
+      }
+
+      // Обновление частиц и кусков
+      particles = particles.filter(p => p.life > 0);
+      particles.forEach(p => p.update(dt));
+      severedChunks.forEach(c => c.update(dt));
+
+      // Рендеринг
+      ctx.fillStyle = 'rgba(5, 6, 7, 0.4)';
+      ctx.fillRect(0, 0, W, H);
+
+      // Паутина
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.035)';
+      ctx.lineWidth = 1;
+      const cx = W / 2, cy = H / 2;
+      webSpokes.forEach(s => {
+        ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(s.x, s.y); ctx.stroke();
+      });
+      webRadii.forEach(r => {
+        ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.stroke();
+      });
+
+      if (snake) snake.render();
+      severedChunks.forEach(c => c.render());
+      spider.render();
+      particles.forEach(p => p.render());
+
+      requestAnimationFrame(loop);
+    }
+
+    requestAnimationFrame(loop);
+  </script>
+</body>
+</html>
